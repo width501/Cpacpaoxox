@@ -181,8 +181,15 @@ input,textarea,select{font:inherit;color:inherit}
 .card{position:relative;flex:1;display:flex;flex-direction:column;border:1px solid var(--line);border-radius:24px;background:#fff;box-shadow:var(--sh);overflow:hidden;touch-action:pan-y;user-select:none;-webkit-user-select:none}
 .card.starred{box-shadow:inset 0 0 0 2px rgba(242,178,0,.6),var(--sh)}
 .card-in{flex:1;overflow-y:auto;padding:24px 22px 22px;display:flex;flex-direction:column}
-.card-q{margin:auto 0;font-size:19px;line-height:1.65;font-weight:600;letter-spacing:-.01em}
-.card-q.long{font-size:17px;margin:0}
+.card-q{margin:auto 0;font-size:calc(19px*var(--fs,1));line-height:1.65;font-weight:600;letter-spacing:-.01em}
+.card-q.long{font-size:calc(17px*var(--fs,1))}
+.bal{display:flex;gap:7px;align-items:baseline;font-size:16.5px;font-weight:800;line-height:1.5;letter-spacing:-.02em;color:var(--fg);margin:0 34px 14px 0;padding-bottom:12px;border-bottom:1px solid var(--line);word-break:keep-all}
+.bal>b{flex:none;color:var(--sc)}
+.card-q .bal{margin:0 0 10px;padding:0;border:0;color:var(--muted);font-size:calc(15.5px*var(--fs,1));font-weight:700}
+.card-q .bal>b{color:var(--sc);font-weight:800}
+.row-b .bal,.rs-w .bal,.qs .bal{font-size:calc(14.5px*var(--fs,1));margin:6px 0 10px;padding-bottom:8px}
+.row-b>.body,.rs-w>.body{font-size:calc(16px*var(--fs,1))}
+.fs-pv{margin:12px 0 0;padding:14px 16px;border-radius:14px;background:var(--soft);font-size:calc(19px*var(--fs,1));line-height:1.65;font-weight:600;letter-spacing:-.01em}
 .card-tag{font-size:12px;font-weight:700;color:var(--faint);margin-bottom:12px}
 .qstar{position:absolute;top:10px;right:10px;z-index:2;width:40px;height:40px;border-radius:50%;font-size:22px;line-height:1;color:var(--line2)}
 .qstar[aria-pressed="true"]{color:var(--star)}
@@ -190,9 +197,9 @@ input,textarea,select{font:inherit;color:inherit}
 .res.ok{background:var(--o-soft)}.res.no{background:var(--x-soft)}
 .res b{font-size:17px;font-weight:800}.res.ok b{color:var(--o)}.res.no b{color:var(--x)}
 .res span{font-size:13px;color:var(--fg2);font-weight:600}
-.exb .body{font-size:17px;line-height:1.65;font-weight:600}
+.exb .body{font-size:calc(17px*var(--fs,1));line-height:1.65;font-weight:600}
 .qs{margin-top:18px;padding-top:12px;border-top:1px solid var(--line)}
-.qs .body{font-size:14px;color:var(--muted);line-height:1.6}
+.qs .body{font-size:calc(14px*var(--fs,1));color:var(--muted);line-height:1.6}
 .qz-acts{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:0 16px;max-width:760px;width:100%;margin:0 auto}
 .qz-acts.one{grid-template-columns:1fr}
 .ans-b{height:64px;border-radius:18px;font-size:26px;font-weight:900;color:#fff}
@@ -292,6 +299,9 @@ function norm(s){var b=blank();if(!s||s.v!==1||typeof s.prog!=='object')return n
 var storageOk=true;
 function load(){try{var s=norm(JSON.parse(localStorage.getItem(KEY)||'null'));if(s)return s;}catch(e){}return blank();}
 var state=load();
+var FS=[[.9,'작게'],[1,'보통'],[1.12,'크게'],[1.25,'아주 크게']];
+function applyFs(){var v=state.set&&typeof state.set.fs==='number'?state.set.fs:1;document.documentElement.style.setProperty('--fs',String(v));}
+applyFs();
 var saveT=null;
 function save(){clearTimeout(saveT);saveT=setTimeout(saveNow,250);syncSoon();}
 function saveNow(){clearTimeout(saveT);try{localStorage.setItem(KEY,JSON.stringify(state));storageOk=true;}catch(e){storageOk=false;toast('이 기기에 저장이 안 돼요 · 설정에서 백업해 두세요');}}
@@ -398,6 +408,10 @@ function body(text){
   });
   return root;
 }
+/* 발문: 본문 속 "(발문: …)" 줄을 떼어 Q. 제목으로 위에 */
+function splitBal(b){var q=null,ls=String(b||'').split('\n').filter(function(l,i){var m=/^\s*\(발문:\s*(.+)\)\s*$/.exec(l)||(i>0?/^\s*\((.{10,}(?:시오\.?|\?))\)\s*$/.exec(l):null);if(m&&q==null){q=m[1];return false;}return true;});return {q:q,b:q==null?String(b||''):ls.join('\n').replace(/\s+$/,'')};}
+function balEl(q){return q?h('div',{class:'bal'},h('b',null,'Q.'),h('span',null,rich(q))):null;}
+function qBody(b){var p=splitBal(b);return [balEl(p.q),body(p.b)];}
 function exEl(x,a){
   x=String(x||'').trim();
   if(!x)return h('p',{class:'exm'},'해설 없음');
@@ -448,7 +462,7 @@ function segOf(opts,cur,fn){return h('div',{class:'seg'},opts.map(function(o){va
 var ui={tab:'home',sid:null,fid:null,open:{},more:120,filter:null,sOpen:{},fOpen:{},sort:'book'};
 var app=document.getElementById('app'),dock=document.getElementById('dock');
 function render(){
-  var y=window.scrollY;
+  applyFs();var y=window.scrollY;
   var v=ui.tab==='stats'?statsView():ui.tab==='set'?setView():ui.sid?subjView():homeView();
   fill(app,v);drawDock();
   if(ui.keepScroll)window.scrollTo(0,y);ui.keepScroll=false;
@@ -522,7 +536,7 @@ function rowEl(c,t){
   var row=h('div',{class:'row'},hd);
   if(ui.open[c.id]){
     var due=r?(r.due<=t?'오늘':diffDays(r.due,t)+'일 뒤'):'아직 안 품';
-    row.appendChild(h('div',{class:'row-b'},body(c.b),
+    row.appendChild(h('div',{class:'row-b'},qBody(c.b),
       h('div',{class:'ans'},h('span',{class:'oxm '+c.a},c.a),'정답 · 다음 복습 '+due+(r?' · 맞힘 '+(r.ok||0)+' · 틀림 '+(r.no||0):'')),
       exEl(c.x,c.a),
       h('div',{class:'tools'},
@@ -638,11 +652,12 @@ function draw(){
     var last=Q.res[Q.res.length-1],ok=last.ok;
     inner.appendChild(h('div',{class:'res '+(ok?'ok':'no')},h('span',{class:'oxm '+c.a},c.a),h('b',null,ok?'맞았어요':'틀렸어요'),h('span',null,'내 답 '+last.pick+' · 정답 '+c.a)));
     inner.appendChild(exEl(c.x,c.a));
-    inner.appendChild(h('div',{class:'qs'},h('div',{class:'exl'},'문제'),body(c.b)));
+    inner.appendChild(h('div',{class:'qs'},h('div',{class:'exl'},'문제'),qBody(c.b)));
     acts=h('div',{class:'qz-acts one'},btn('next-b',Q.i+1<n?'다음':'결과 보기',qNext));
   }else{
     inner.appendChild(h('div',{class:'card-tag'},!r?'새 문제':p==null?'측정 중 '+(r.e||0)+'/'+NEED:'성취도 '+p+'%'));
-    inner.appendChild(h('div',{class:'card-q'+(c.b.length>140||c.b.indexOf('\n')>=0?' long':'')},body(c.b)));
+    var qp=splitBal(c.b);
+    inner.appendChild(h('div',{class:'card-q'+(qp.b.length>140||qp.b.indexOf('\n')>=0?' long':'')},balEl(qp.q),body(qp.b)));
     acts=h('div',{class:'qz-acts'},btn('ans-b x',['X',h('small',null,'틀린 말')],function(){qAns('X');}),btn('ans-b o',['O',h('small',null,'맞는 말')],function(){qAns('O');}));
     swipe(card);
   }
@@ -704,7 +719,7 @@ function qEdit(){
 function resultEl(){
   var n=Q.res.length,ok=Q.res.filter(function(r){return r.ok;}).length,wr=Q.res.filter(function(r){return !r.ok;});
   var box=h('div',{class:'rs'},h('div',{class:'rs-score'},h('b',null,n?Math.round(ok/n*100)+'%':'—'),h('span',null,ok+' / '+n+' 맞힘')));
-  wr.forEach(function(r){var c=cardById(r.id);if(!c)return;box.appendChild(h('div',{class:'rs-w'},body(c.b),h('div',{class:'ans'},'내 답 '+r.pick+' · 정답 '+c.a),exEl(c.x,c.a)));});
+  wr.forEach(function(r){var c=cardById(r.id);if(!c)return;box.appendChild(h('div',{class:'rs-w'},qBody(c.b),h('div',{class:'ans'},'내 답 '+r.pick+' · 정답 '+c.a),exEl(c.x,c.a)));});
   return [box,h('div',{class:'qz-acts'},
     btn('btn red',['틀린 것 다시 ',h('b',null,wr.length)],function(){var cs=wr.map(function(r){return cardById(r.id);}).filter(Boolean),sid=Q.sid,fid=Q.fid;endQuiz();startList(sid,fid,cs,'틀린 것 다시');},!wr.length),
     btn('next-b','닫기',endQuiz))];
@@ -866,6 +881,11 @@ function setView(){
   var out=[h('div',{class:'top'},h('h1',null,'설정'))];
   if(!standalone)out.push(h('div',{class:'set'},h('h3',null,'홈 화면에 추가하기'),
     h('p',{class:'note',style:'margin-top:4px'},ios?'사파리 아래 공유 버튼 → "홈 화면에 추가". 사파리에서 그냥 열어 쓰면 7일 동안 안 들어왔을 때 기록이 지워질 수 있어요. 홈 화면 앱으로 쓰면 그 규칙에서 빠져요.':'브라우저 메뉴에서 "홈 화면에 추가"나 "앱 설치"를 해 두면 기록이 더 안전해요.')));
+  /* 글씨 크기 */
+  var fsCur=typeof state.set.fs==='number'?state.set.fs:1;
+  out.push(h('div',{class:'set'},h('h3',null,'글씨 크기'),h('p',{class:'note',style:'margin:4px 0 10px'},'문제·해설 글씨 크기예요. 이 기기에만 적용돼요.'),
+    segOf(FS,fsCur,function(v){state.set.fs=v;applyFs();saveNow();ui.keepScroll=true;render();}),
+    h('p',{class:'fs-pv'},h('span',{style:'display:block;font-size:.82em;color:var(--muted);font-weight:700;margin-bottom:4px'},'Q. 다음 설명 중 옳은 것은 O표, 틀린 것은 X표로 구분하시오.'),'부가가치세는 모든 재화나 용역의 공급에 과세하는 일반소비세에 해당한다.')));
   /* 백업 */
   var fi=h('input',{type:'file',accept:'application/json,.json,text/plain',class:'hidden'});
   fi.addEventListener('change',function(){var f=fi.files&&fi.files[0];if(!f)return;var rd=new FileReader();rd.onload=function(){restore(rd.result);};rd.readAsText(f);});
